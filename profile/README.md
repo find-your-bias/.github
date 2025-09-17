@@ -18,6 +18,7 @@ This monorepo (plus companion service folders) demonstrates production-leaning p
 - Monitoring (Optional)
 - Troubleshooting
 - Documentation
+- End-to-End Flows (All Requests → Responses)
 
 
 ## Project Overview
@@ -224,3 +225,88 @@ After deployment:
 
 ## Documentation
 See `KUBERNETES_DOCUMENTATION.md` for a detailed explanation of all Kubernetes manifests and best practices.
+
+
+## End-to-End Flows (All Requests → Responses)
+
+### 1) Vote Submission → DB Persistence → Live Result Update
+```mermaid
+sequenceDiagram
+  participant U as User Browser
+  participant ING as Ingress Controller
+  participant V as vote-service (Flask)
+  participant RQ as Redis (StatefulSet)
+  participant W as worker (.NET)
+  participant DB as PostgreSQL (StatefulSet)
+  participant RS as result-service (Express)
+  participant UI as Result UI (AngularJS)
+
+  Note over UI,RS: On page load, UI connects via Socket.io to result-service
+  UI->>RS: Socket.io handshake (path /socket.io/)
+  RS-->>UI: "message" Welcome + subscribes for scores
+
+  U->>ING: GET https://vote/ (Vote UI)
+  ING->>V: Route to vote-service
+  V-->>U: HTML/CSS/JS
+
+  U->>ING: POST https://vote/vote { tweetId, choice }
+  ING->>V: POST /vote
+  V->>RQ: LPUSH votes
+
+  W->>RQ: BRPOP votes
+  RQ-->>W: vote payload
+  W->>DB: INSERT vote row
+
+  loop every 1s
+    RS->>DB: SELECT recent votes (last 10 min)
+    DB-->>RS: rows
+    RS-->>UI: socket.io event "scores" with JSON votes
+  end
+
+  UI->>UI: Render updated table and totals
+```
+
+### 2) AI Initial Analysis (Result UI → Proxy → AI → DB → LLM → Back)
+```mermaid
+sequenceDiagram
+  participant UI as Result UI (AngularJS)
+  participant RS as result-service (Express)
+  participant AA as ai-analyzer (Flask + LangChain)
+  participant DB as PostgreSQL
+  participant LLM as AWS Bedrock (Claude 3 Sonnet)
+
+  UI->>RS: GET /api/analyze
+  RS->>AA: GET http://ai-analyzer:5001/
+  AA->>DB: SELECT tweet,vote (recent 10 min)
+  DB-->>AA: rows
+  AA->>LLM: PromptTemplate(formatted_votes) via ChatBedrock
+  LLM-->>AA: analysis text
+  AA-->>RS: { analysis }
+  RS-->>UI: { analysis }
+  UI->>UI: Show analysis and seed history with assistant message
+```
+
+### 3) Conversational Chat (Devil’s Advocate)
+```mermaid
+sequenceDiagram
+  participant UI as Result UI (AngularJS)
+  participant RS as result-service (Express)
+  participant AA as ai-analyzer (Flask + LangChain)
+  participant LLM as AWS Bedrock (Claude 3 Sonnet)
+
+  UI->>RS: POST /api/chat { question, history }
+  RS->>AA: POST /chat
+  AA->>AA: Extract initial_analysis = history[0].content (assistant)
+  AA->>AA: Seed ConversationBufferMemory with history[1:]
+  AA->>LLM: Prompt (devil's advocate) with partial(initial_analysis) + history + input
+  LLM-->>AA: assistant response
+  AA-->>RS: { response }
+  RS-->>UI: { response }
+  UI->>UI: Append assistant message to chat window and auto-scroll
+```
+
+### 4) Health and Ops (selected)
+- result-service: `GET /health` → `200 OK`
+- Ingress: routes external HTTP(S) to vote/result services
+- NetworkPolicies: restrict who can talk to DB/Redis/ai-analyzer
+- HPAs: autoscale stateless services based on CPU
