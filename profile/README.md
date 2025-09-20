@@ -24,6 +24,16 @@ This monorepo (plus companion service folders) demonstrates production-leaning p
 ## Project Overview
 Users vote “Agree/Disagree” on tweets. Votes stream live to a dashboard. An AI service analyzes recent votes to infer audience bias and then chats with the user by intentionally arguing the opposing viewpoint (devil’s advocate) to encourage critical thinking.
 
+<img width="1670" height="1011" alt="image" src="https://github.com/user-attachments/assets/c23719f4-6c2f-44c9-badb-d360a6c27843" />
+
+<img width="1672" height="1013" alt="image" src="https://github.com/user-attachments/assets/0930a199-99e6-4296-9225-baf14ca177db" />
+
+<img width="1647" height="1011" alt="image" src="https://github.com/user-attachments/assets/07fc67e8-5e5a-4117-964b-4ed58a67af69" />
+
+<img width="1653" height="1013" alt="image" src="https://github.com/user-attachments/assets/b0facb3d-2fe1-4127-bb7c-a5e9dfb27899" />
+
+<img width="1649" height="1013" alt="image" src="https://github.com/user-attachments/assets/53e5238a-0626-4307-b9ca-116c3ba6eeb8" />
+
 
 ## Architecture
 - vote-service (Flask): Accepts votes, pushes to Redis.
